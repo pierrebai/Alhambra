@@ -95,19 +95,31 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 # Dependencies and Build
-The project requires Qt. It was built using Qt 5.15. It uses CMake to build the project.
+The project requires Qt. It was built using Qt 6. It uses CMake to build the project.
 CMake 3.16.4 was used. A C++ compiler supporting C++ 2020 is needed. Visual Studio 2019 was used.
 
 A script to generate a Visual-Studio solution is provided. In order for CMake to find Qt,
-the environment variable QT5_DIR must be defined and must point to the Qt 5.12 directory.
+the environment variable QT6_DIR must be defined and must point to the Qt 6.12 directory.
 For example:
 
-    QT5_DIR=C:\Outils\Qt\5.15.0\msvc2019_64
+    ```
+    QT6_DIR=C:\Outils\Qt\6.8.3\msvc2026_64
+    ```
 
 Alternatively, to invoke cmake directly, it needs to be told where to find Qt.
 It needs the environment variable CMAKE_PREFIX_PATH set to the location of Qt.
 For example:
 
-    CMAKE_PREFIX_PATH=%QT5_DIR%\msvc2019_64
+    ```
+    CMAKE_PREFIX_PATH=%QT6_DIR%\msvc2026_64
+    ```
 
-The code was written and tested with Visual Studio 2019, community edition.
+The code was written and tested with Visual Studio 2026, community edition.
+
+Another alternative is to use Cmake user presets. There is an example user preset
+file named "CMakeUserPresets-Example.json". Copy it to "CMakeUserPresets.json" and
+fill the QT6_DIR entry as specified above. Then use the command:
+
+    '''
+    cmake --preset "VS 2026"
+    '''

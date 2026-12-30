@@ -21,10 +21,12 @@
 #include <QtWidgets/qboxlayout.h>
 #include <QtWidgets/qerrormessage.h>
 #include <QtWidgets/qtoolbar.h>
-#include <QtWinExtras/qwinfunctions.h>
 #include <QtSvg/qsvggenerator.h>
 
 #include <fstream>
+
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
 
 namespace dak
 {
@@ -178,7 +180,7 @@ namespace dak
          addToolBar(toolbar);
          addDockWidget(Qt::DockWidgetArea::LeftDockWidgetArea, my_layers_dock);
          addDockWidget(Qt::DockWidgetArea::LeftDockWidgetArea, figures_dock);
-         setWindowIcon(QIcon(QtWin::fromHICON((HICON)::LoadImage(GetModuleHandle(0), MAKEINTRESOURCE(icons.app_icon), IMAGE_ICON, 256, 256, 0))));
+         setWindowIcon(QIcon(QPixmap::fromImage(QImage::fromHICON((HICON)::LoadImage(GetModuleHandle(0), MAKEINTRESOURCE(icons.app_icon), IMAGE_ICON, 256, 256, 0)))));
          resizeDocks({ my_layers_dock , figures_dock }, { 400, 400 }, Qt::Horizontal);
       }
 
@@ -563,6 +565,7 @@ namespace dak
             return;
 
          geometry::rectangle_t region = convert(my_layered_canvas->geometry());
+         #undef max
          double ratio = std::max(region.width / bounds.width, region.height / bounds.height);
          // Make it so we can see 9 instances (3x3) of the tiling or mosaic.
          my_layered->compose(transform_t::scale(ratio / 3.));

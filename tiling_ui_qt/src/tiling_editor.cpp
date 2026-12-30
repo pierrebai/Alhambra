@@ -1668,7 +1668,7 @@ namespace dak
       {
          auto layout = new QVBoxLayout(this);
          layout->addWidget(my_ui.get());
-         layout->setMargin(0);
+         layout->setContentsMargins(0, 0, 0, 0);
          setContentsMargins(0, 0, 0, 0);
       }
 

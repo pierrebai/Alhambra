@@ -1,14 +1,13 @@
-# Qt 5 stuff
+# Qt 6 stuff
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt5 COMPONENTS Core REQUIRED)
-find_package(Qt5 COMPONENTS Widgets REQUIRED)
-find_package(Qt5 COMPONENTS Gui REQUIRED)
-find_package(Qt5 COMPONENTS WinExtras REQUIRED)
-find_package(Qt5 COMPONENTS Svg REQUIRED)
+find_package(Qt6 COMPONENTS Core REQUIRED)
+find_package(Qt6 COMPONENTS Widgets REQUIRED)
+find_package(Qt6 COMPONENTS Gui REQUIRED)
+find_package(Qt6 COMPONENTS Svg REQUIRED)
 
 add_executable(Alhambra WIN32
    src/Alhambra.cpp
@@ -31,7 +30,7 @@ target_link_libraries(Alhambra PUBLIC
    dak_ui
    dak_ui_qt
    QtAdditions
-   Qt5::Widgets Qt5::Gui Qt5::Core Qt5::WinExtras Qt5::Svg
+   Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg
 )
 
 target_compile_features(Alhambra PUBLIC
@@ -52,7 +51,7 @@ target_include_directories(Alhambra PUBLIC
 )
 
 add_custom_command(TARGET Alhambra POST_BUILD
-   COMMAND "${Qt5_DIR}/../../../bin/windeployqt.exe" --no-webkit2 --no-angle --no-system-d3d-compiler --no-opengl-sw "$<TARGET_FILE:Alhambra>"
+   COMMAND "${Qt6_DIR}/../../../bin/windeployqt.exe" --no-system-d3d-compiler --no-opengl-sw "$<TARGET_FILE:Alhambra>"
 )
 
 add_custom_command(TARGET Alhambra POST_BUILD

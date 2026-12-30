@@ -1,13 +1,12 @@
-# Qt 5 stuff
+# Qt 6 stuff
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt5 COMPONENTS Core REQUIRED)
-find_package(Qt5 COMPONENTS Widgets REQUIRED)
-find_package(Qt5 COMPONENTS Gui REQUIRED)
-find_package(Qt5 COMPONENTS WinExtras REQUIRED)
+find_package(Qt6 COMPONENTS Core REQUIRED)
+find_package(Qt6 COMPONENTS Widgets REQUIRED)
+find_package(Qt6 COMPONENTS Gui REQUIRED)
 
 add_library(tiling_ui_qt
    include/dak/tiling_ui_qt/ask.h                  src/ask.cpp
@@ -33,7 +32,7 @@ target_link_libraries(tiling_ui_qt
    tiling tiling_style
    dak_utility dak_geometry dak_ui dak_ui_qt
    QtAdditions
-   QtAdditions Qt5::Core Qt5::Widgets Qt5::Gui Qt5::WinExtras
+   QtAdditions Qt6::Core Qt6::Widgets Qt6::Gui
 )
 
 target_compile_features(tiling_ui_qt PUBLIC

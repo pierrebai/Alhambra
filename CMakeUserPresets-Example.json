@@ -5,11 +5,22 @@
       "name": "default",
       "inherits": "VS 2022",
       "environment": {
-        // Replace the following with the path to the Qt5 VS2019 or 2022 files and remove this comment.
-        "QT5_DIR": "C:\\Qt-5.15\\5.15.0\\msvc2019_64"
+        // Replace the following with the path to the Qt6 2022 files and remove this comment.
+        "Qt6_DIR": "C:\\Dev\\Qt\\6.8.3\\msvc2022_64"
       },
       "cacheVariables": {
-        "CMAKE_PREFIX_PATH": "%QT5_DIR%"
+        "CMAKE_PREFIX_PATH": "%QT6_DIR%"
+      }
+    },
+    {
+      "name": "default",
+      "inherits": "VS 2026",
+      "environment": {
+        // Replace the following with the path to the Qt6 2022 files and remove this comment.
+        "Qt6_DIR": "C:\\Dev\\Qt\\6.8.3\\msvc2022_64"
+      },
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "%QT6_DIR%"
       }
     }
   ]

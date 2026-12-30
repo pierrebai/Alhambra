@@ -8,6 +8,14 @@
       "cacheVariables": {
         "CMAKE_GENERATOR_TOOLSET": "v143"
       }
+    },
+    {
+      "name": "VS 2026",
+      "generator": "Visual Studio 18 2026",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_GENERATOR_TOOLSET": "v145"
+      }
     }
   ]
 }
