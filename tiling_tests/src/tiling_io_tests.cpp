@@ -78,7 +78,8 @@ namespace tiling_tests
 
             std::wofstream drawing_file(drawings_dir / (tiling->name + L".csv"), std::ios::trunc | std::ios::out);
             rectangle_t region(point_t(0, 0), point_t(30, 30));
-            tiling->fill(region, [&mo, &drawing_file](const tiling_t& tiling, const transform_t& receive_trf) {
+            tiling->fill(region, [&mo, &drawing_file](const tiling_t& tiling, const tiling_placement_t& placement) {
+               const transform_t& receive_trf = placement.trf;
                for (const auto tile_placements : tiling.tiles)
                {
                   const auto iter = mo->tile_figures.find(tile_placements.first);
@@ -151,7 +152,8 @@ namespace tiling_tests
 
             std::wofstream drawing_file(drawings_dir / (tiling->name + L".csv"), std::ios::trunc | std::ios::out);
             rectangle_t region(point_t(0, 0), point_t(30, 30));
-            tiling->fill(region, [&mo, &drawing_file](const tiling_t& tiling, const transform_t& receive_trf) {
+            tiling->fill(region, [&mo, &drawing_file](const tiling_t& tiling, const tiling_placement_t& placement) {
+               const transform_t& receive_trf = placement.trf;
                for (const auto tile_placements : tiling.tiles)
                {
                   const auto iter = mo->tile_figures.find(tile_placements.first);
@@ -210,7 +212,8 @@ namespace tiling_tests
             rectangle_t region(point_t(0, 0), point_t(30, 30));
             final_map.reserve(mo->tiling->count_fill_copies(region) * mo->count_tiling_edges());
             final_map.begin_merge_non_overlapping();
-            mo->tiling->fill(region, [&mo, &final_map](const tiling_t& tiling, const transform_t& receive_trf) {
+            mo->tiling->fill(region, [&mo, &final_map](const tiling_t& tiling, const tiling_placement_t& placement) {
+               const transform_t& receive_trf = placement.trf;
                for (const auto tile_placements : mo->tiling->tiles)
                {
                   const auto iter = mo->tile_figures.find(tile_placements.first);
@@ -287,7 +290,8 @@ namespace tiling_tests
             rectangle_t region(point_t(0, 0), point_t(30, 30));
             final_map.reserve(mo->tiling->count_fill_copies(region) * mo->count_tiling_edges());
             final_map.begin_merge_non_overlapping();
-            mo->tiling->fill(region, [&mo, &final_map](const tiling_t& tiling, const transform_t& receive_trf) {
+            mo->tiling->fill(region, [&mo, &final_map](const tiling_t& tiling, const tiling_placement_t& placement) {
+               const transform_t& receive_trf = placement.trf;
                for (const auto tile_placements : mo->tiling->tiles)
                {
                   const auto iter = mo->tile_figures.find(tile_placements.first);

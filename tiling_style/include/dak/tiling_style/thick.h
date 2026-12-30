@@ -34,7 +34,6 @@ namespace dak
          // Creation.
          thick_t() { }
          thick_t(const ui::color_t& c) : colored_t(c) { }
-         thick_t(const geometry::edges_map_t& m, const ui::color_t& c) : colored_t(m, c) { }
          thick_t(const ui::color_t& c, double w) : colored_t(c), width(w) { }
          thick_t(const ui::color_t& c, double w, double ow) : colored_t(c), width(w), outline_width(ow) { }
 
@@ -49,8 +48,10 @@ namespace dak
          std::wstring describe() const override;
 
       protected:
-         // The internal draw is called with the layer transform already applied.
-         void internal_draw(ui::drawing_t& drw) override;
+         // Draw one copy of the unit.
+         // The outline is drawn first, in its own pass, then the color on top.
+         int get_pass_count() const override;
+         void draw_unit(ui::drawing_t& drw, const tiling_placement_t& placement, int pass) override;
 
          ui::stroke_t get_stroke(ui::drawing_t& drw, double width) const;
          void draw_edges(ui::drawing_t& drw, double width) const;

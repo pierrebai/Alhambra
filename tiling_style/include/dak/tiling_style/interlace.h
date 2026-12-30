@@ -40,7 +40,6 @@ namespace dak
          // Creation.
          interlace_t() { }
          interlace_t(const ui::color_t& c) : outline_t(c) { }
-         interlace_t(const geometry::edges_map_t& m, const ui::color_t& c) : outline_t(m, c) { }
          interlace_t(const ui::color_t& c, double w) : outline_t(c, w) { }
          interlace_t(const ui::color_t& c, double w, double ow) : outline_t(c, w, ow) { }
 
@@ -58,8 +57,16 @@ namespace dak
          // The total width including outline and gap.
          double total_width() const { return width + outline_width * 0.45 + gap_width; }
 
-         // Generate the fat lines.
+         // Retrieve the fat lines to draw for the given copy of the unit,
+         // generating them if the cache is invalid.
+         const fat_lines_t& get_fat_lines(const tiling_placement_t& placement) override;
+
+         // Generate the fat lines for the current over/under weaving.
          fat_lines_t generate_fat_lines(bool all_edges) override;
+
+         // Calculate the over/under weaving of the unit and how it alternates
+         // from copy to copy.
+         void update_over_under();
 
          // Combine fat lines with their twin to have the correct contour at both ends.
          fat_lines_t combine_fat_lines(const fat_lines_t& fat_lines);
@@ -100,7 +107,27 @@ namespace dak
          // Keep a copy of the parameters when the cache was generated to detect when it goes stale.
          double my_cached_shadow_width = NAN;
          double my_cached_gap_width = NAN;
+
+         // The over/under weaving currently used to generate fat lines.
          std::vector<bool> my_is_p1_over;
+
+         // The over/under weaving of the unit and its neighbourhood.
+         //
+         // The weaving can be the opposite in the next copy of the unit. For example,
+         // in a simple weave where each unit contains a single crossing, the line
+         // that goes over must go under in the next copy. So we keep, for each edge,
+         // if its weaving alternates along each of the two tiling indices of the copies.
+         std::vector<bool> my_unit_is_p1_over;
+         std::vector<bool> my_alternates_1;
+         std::vector<bool> my_alternates_2;
+         bool my_has_alternation_1 = false;
+         bool my_has_alternation_2 = false;
+         bool my_is_over_under_cached = false;
+
+         // The fat lines for each possible alternation of the weaving,
+         // indexed by the parity of the two tiling indices of the copy.
+         fat_lines_t my_cached_alternated_fat_lines[2][2];
+         bool my_are_alternated_fat_lines_cached[2][2] = { { false, false }, { false, false } };
       };
    }
 }

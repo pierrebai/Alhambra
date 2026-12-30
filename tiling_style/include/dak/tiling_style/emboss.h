@@ -36,7 +36,6 @@ namespace dak
          // Creation.
          emboss_t() { }
          emboss_t(const ui::color_t& c) : outline_t(c) { }
-         emboss_t(const geometry::edges_map_t& m, const ui::color_t& c) : outline_t(m, c) { }
          emboss_t(const ui::color_t& c, double w) : outline_t(c, w) { }
          emboss_t(const ui::color_t& c, double w, double ow) : outline_t(c, w, ow) { }
 
@@ -51,8 +50,11 @@ namespace dak
          std::wstring describe() const override;
 
       protected:
-         // The internal draw is called with the layer transform already applied.
-         void internal_draw_fat_lines(ui::drawing_t& drw, const fat_lines_t& fat_lines) override;
+         // The shading is drawn first, in its own pass, then the outlines on top.
+         int get_pass_count() const override;
+
+         // Draw the fat lines as if they were lit from the angle of the light.
+         void internal_draw_fat_lines(ui::drawing_t& drw, const fat_lines_t& fat_lines, const tiling_placement_t& placement, int pass) override;
 
          void draw_trap(ui::drawing_t& drw, const point_t& a, const point_t& b, const point_t& c, const point_t& d, const point_t& light, const ui::color_t* greys);
 

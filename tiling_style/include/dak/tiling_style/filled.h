@@ -31,8 +31,6 @@ namespace dak
          // Creation.
          filled_t() { }
          filled_t(const ui::color_t& c) : colored_t(c) {}
-         filled_t(const geometry::edges_map_t& m) : colored_t(m) { }
-         filled_t(const geometry::edges_map_t& m, const ui::color_t& c) : colored_t(m, c) { }
 
          // Copy a layer.
          std::shared_ptr<layer_t> clone() const override;
@@ -44,16 +42,32 @@ namespace dak
          // Comparison.
          bool operator==(const layer_t& other) const override;
 
-         // Set the map used as the basis to build the style.
-         void set_map(const geometry::edges_map_t& m, const std::shared_ptr<const tiling_t>& t) override;
+         // Set the mosaic unit used as the basis to build the style.
+         void set_unit(const std::shared_ptr<const mosaic_unit_t>& unit) override;
 
       protected:
-         // The internal draw is called with the layer transform already applied.
-         void internal_draw(ui::drawing_t& drw) override;
+         // Draw one copy of the unit.
+         void draw_unit(ui::drawing_t& drw, const tiling_placement_t& placement, int pass) override;
 
-         std::vector<polygon_t> my_cached_inside;
-         std::vector<polygon_t> my_cached_outside;
-         std::vector<polygon_t> my_cached_odd;
+         // A face that the unit must draw.
+         //
+         // The two-colouring of the faces can be the opposite in the next
+         // copy of the unit, like the squares of a checker-board. So we keep
+         // if the face is inside in the unit itself and if that alternates
+         // along each of the two tiling indices of the copies.
+         struct owned_face_t
+         {
+            polygon_t face;
+            bool is_inside = true;
+            bool alternates_1 = false;
+            bool alternates_2 = false;
+         };
+
+         // Find the faces that the unit must draw.
+         void update_cached_faces();
+
+         std::vector<owned_face_t> my_cached_faces;
+         bool my_are_faces_cached = false;
       };
    }
 }

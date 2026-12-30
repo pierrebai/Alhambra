@@ -55,7 +55,7 @@ namespace dak
 
       void interlace_t::propagate_over_under_at_edge_p1(const edge_t& cur_edge, size_t index, over_under_context_t& ctx)
       {
-         const geometry::edges_map_t::range_t connections = my_map.outbounds(cur_edge.p1);
+         const geometry::edges_map_t::range_t connections = map().outbounds(cur_edge.p1);
          const size_t connection_count = connections.size();
          const edge_t* conn_edges = &*(connections.begin());
 
@@ -64,7 +64,12 @@ namespace dak
 
          const bool is_crossing_over = my_is_p1_over[index];
 
-         const bool is_not_a_crossing = (connection_count == 2);
+         // Note: the points on the outer border of the neighbourhood are missing the
+         //       edges of the copies that are not in the neighbourhood. We must use
+         //       the number of connections the point has in the complete mosaic to know
+         //       if it is a crossing, otherwise the weaving would be propagated wrongly.
+         const size_t complete_connection_count = unit().get_connection_count(index);
+         const bool is_not_a_crossing = (complete_connection_count == 2);
 
          // Propagate to its twin.
          const bool twin_is_over = is_not_a_crossing ? is_crossing_over : !is_crossing_over;
@@ -76,6 +81,10 @@ namespace dak
             my_is_p1_over[twin_index] = twin_is_over;
             ctx.todos.push_back(twin_index);
          }
+
+         // We cannot know how the edges alternate around a point if some are missing.
+         if (connection_count != complete_connection_count)
+            return;
 
          // Propagate the over/under state to all outbound edges. We flip the state
          // at each edge since the weaving makes consecutive edges have opposite
@@ -129,17 +138,84 @@ namespace dak
          }
       }
 
-      interlace_t::fat_lines_t interlace_t::generate_fat_lines(bool all_edges)
+      void interlace_t::update_over_under()
       {
-         my_cached_shadow_width = shadow_width;
-         my_cached_gap_width = gap_width;
+         const mosaic_unit_t& the_unit = unit();
+         const geometry::edges_map_t::edges_t& edges = map().all();
 
          // Recalculate the over/under propagation.
-         over_under_context_t ctx({ my_map.all() });
-         ctx.done_lines.resize(ctx.edges.size(), false);
-         my_is_p1_over.resize(ctx.edges.size(), false);
+         over_under_context_t ctx({ edges });
+         ctx.done_lines.assign(edges.size(), false);
+         my_is_p1_over.assign(edges.size(), false);
          propagate_over_under(ctx);
+         my_unit_is_p1_over = my_is_p1_over;
 
+         // Find how the weaving of each edge of the unit alternates between copies.
+         // All copies of an edge alternate the same way.
+         const auto get_is_p1_over = [&is_p1_over = my_unit_is_p1_over](size_t edge_index) -> int { return is_p1_over[edge_index] ? 1 : 0; };
+
+         const std::vector<size_t>& owned_edges = the_unit.get_owned_edges();
+         std::vector<std::pair<bool, bool>> unit_alternations(owned_edges.size(), std::pair<bool, bool>(false, false));
+         for (size_t unit_edge_index = 0; unit_edge_index < owned_edges.size(); ++unit_edge_index)
+            if (owned_edges[unit_edge_index] != mosaic_unit_t::none)
+               unit_alternations[unit_edge_index] = the_unit.find_alternation(owned_edges[unit_edge_index], get_is_p1_over);
+
+         my_alternates_1.assign(edges.size(), false);
+         my_alternates_2.assign(edges.size(), false);
+         my_has_alternation_1 = false;
+         my_has_alternation_2 = false;
+         for (size_t edge_index = 0; edge_index < edges.size(); ++edge_index)
+         {
+            const size_t unit_edge_index = the_unit.get_unit_edge(edge_index);
+            if (unit_edge_index == mosaic_unit_t::none)
+               continue;
+
+            my_alternates_1[edge_index] = unit_alternations[unit_edge_index].first;
+            my_alternates_2[edge_index] = unit_alternations[unit_edge_index].second;
+            my_has_alternation_1 |= unit_alternations[unit_edge_index].first;
+            my_has_alternation_2 |= unit_alternations[unit_edge_index].second;
+         }
+
+         my_is_over_under_cached = true;
+      }
+
+      const interlace_t::fat_lines_t& interlace_t::get_fat_lines(const tiling_placement_t& placement)
+      {
+         if (is_cache_invalid())
+         {
+            clear_cache();
+
+            my_cached_width = width;
+            my_cached_outline_width = outline_width;
+            my_cached_shadow_width = shadow_width;
+            my_cached_gap_width = gap_width;
+
+            update_over_under();
+         }
+
+         // Find which alternation of the weaving this copy of the unit needs.
+         const int is_odd_1 = (my_has_alternation_1 && (placement.index_1 & 1)) ? 1 : 0;
+         const int is_odd_2 = (my_has_alternation_2 && (placement.index_2 & 1)) ? 1 : 0;
+
+         fat_lines_t& fat_lines = my_cached_alternated_fat_lines[is_odd_1][is_odd_2];
+         if (!my_are_alternated_fat_lines_cached[is_odd_1][is_odd_2])
+         {
+            my_is_p1_over = my_unit_is_p1_over;
+            for (size_t edge_index = 0; edge_index < my_is_p1_over.size(); ++edge_index)
+               if ((is_odd_1 && my_alternates_1[edge_index]) != (is_odd_2 && my_alternates_2[edge_index]))
+                  my_is_p1_over[edge_index] = !my_is_p1_over[edge_index];
+
+            fat_lines = generate_fat_lines(true);
+            my_are_alternated_fat_lines_cached[is_odd_1][is_odd_2] = true;
+         }
+
+         return fat_lines;
+      }
+
+      interlace_t::fat_lines_t interlace_t::generate_fat_lines(bool all_edges)
+      {
+         // Note: we need the fat lines of the edges of the adjacent copies
+         //       to combine them with the fat lines of the unit.
          all_edges = true;
          fat_lines_t fat_lines = outline_t::generate_fat_lines(all_edges);
          fat_lines = combine_fat_lines(fat_lines);
@@ -160,7 +236,7 @@ namespace dak
 
          // First fill the merged fat lines. We need to do it first to know which fat lines
          // won't be merged afterward and will just be used as-is.
-         const auto& edges = my_map.all();
+         const auto& edges = map().all();
          for (size_t edge_index = 0; edge_index < edges.size(); ++edge_index)
          {
             const edge_t& edge = edges[edge_index];
@@ -170,7 +246,7 @@ namespace dak
             const edge_t twin = edge.twin();
             const size_t twin_index = std::lower_bound(edges.begin(), edges.end(), twin) - edges.begin();
 
-            const bool is_not_a_crossing[2] = { (my_map.outbounds(edge.p1).size() == 2), (my_map.outbounds(twin.p1).size() == 2) };
+            const bool is_not_a_crossing[2] = { (map().outbounds(edge.p1).size() == 2), (map().outbounds(twin.p1).size() == 2) };
             const bool is_over[2] = { my_is_p1_over[edge_index], my_is_p1_over[twin_index] };
             if (!(is_over[0] || is_over[1] || is_not_a_crossing[0] || is_not_a_crossing[1]))
                continue;
@@ -182,7 +258,7 @@ namespace dak
 
                const bool is_first_over = (which_over == 0);
 
-               const edge_t& continuation_edge = my_map.continuation(is_first_over ? twin : edge);
+               const edge_t& continuation_edge = map().continuation(is_first_over ? twin : edge);
                if (continuation_edge.is_invalid())
                   continue;
 
@@ -243,7 +319,19 @@ namespace dak
          }
 
          // Reduce the size of combined to keep only canonical and only
-         // one copy of each combined fsat line.
+         // one copy of each combined fat line. We also only keep the fat
+         // lines owned by the unit, the others are drawn by other copies.
+         //
+         // Note: which edge of a pair of twins is canonical is not the same for all
+         //       copies when the tiling rotates its copies. So ownership is decided
+         //       with both edges of the pair.
+         const mosaic_unit_t& the_unit = unit();
+
+         const auto find_twin_index = [&edges](size_t index) -> size_t
+         {
+            const size_t twin_index = std::lower_bound(edges.begin(), edges.end(), edges[index].twin()) - edges.begin();
+            return twin_index < edges.size() ? twin_index : mosaic_unit_t::none;
+         };
 
          interlace_t::fat_lines_t reduced_combined;
          reduced_combined.reserve(edges.size() / 2 + 1);
@@ -256,6 +344,8 @@ namespace dak
 
             // Only keep if the edge index is the smallest index of edges
             // that have been combined.
+            std::vector<size_t> combined_edges({ edge_index, find_twin_index(edge_index) });
+
             const auto iter = combined_with.find(edge_index);
             if (iter != combined_with.end())
             {
@@ -265,10 +355,15 @@ namespace dak
                   //if (!edges[index].is_canonical())
                   //   continue;
                   smallest_canonical_index = std::min(smallest_canonical_index, index);
+                  combined_edges.emplace_back(index);
+                  combined_edges.emplace_back(find_twin_index(index));
                }
                if (smallest_canonical_index < edge_index)
                   continue;
             }
+
+            if (!the_unit.owns_edges(combined_edges))
+               continue;
 
             reduced_combined.push_back(combined[edge_index]);
          }
@@ -282,7 +377,7 @@ namespace dak
          interlace_t::fat_lines_t combined;
          combined.reserve(fat_lines.size());
 
-         const auto& edges = my_map.all();
+         const auto& edges = map().all();
          for (size_t edge_index = 0; edge_index < edges.size(); ++edge_index)
          {
             const auto& edge = edges[edge_index];
@@ -310,11 +405,11 @@ namespace dak
 
             const double max_width = std::min(total_width(), edge.p1.distance(edge.p2));
 
-            if (!my_is_p1_over[edge_index] && my_map.outbounds(edge.p1).size() > 2)
+            if (!my_is_p1_over[edge_index] && map().outbounds(edge.p1).size() > 2)
             {
-               const auto& intersecting_edge = my_map.before(twin);
+               const auto& intersecting_edge = map().before(twin);
                const size_t intersecting_edge_index = std::lower_bound(edges.begin(), edges.end(), intersecting_edge) - edges.begin();
-               const auto intersecting_edge_outer_points = get_points_continuation(intersecting_edge.twin(), intersecting_edge_index, max_width, my_map.outbounds(edge.p1));
+               const auto intersecting_edge_outer_points = get_points_continuation(intersecting_edge.twin(), intersecting_edge_index, max_width, map().outbounds(edge.p1));
                const double proj_on_line = intersecting_edge_outer_points.first.parameterization_on_line(fat_line.hexagon.points[0], fat_line.hexagon.points[2]);
                if (utility::near_greater_or_equal(proj_on_line, 0.) && utility::near_less_or_equal(proj_on_line, 1.))
                   fat_line.hexagon.points[1] = intersecting_edge_outer_points.first;
@@ -322,11 +417,11 @@ namespace dak
                   fat_line.hexagon.points[1] = fat_line.hexagon.points[0].convex_sum(fat_line.hexagon.points[2], 0.5);
             }
 
-            if (!my_is_p1_over[twin_index] && my_map.outbounds(edge.p2).size() > 2)
+            if (!my_is_p1_over[twin_index] && map().outbounds(edge.p2).size() > 2)
             {
-               const auto& intersecting_edge = my_map.after(edge);
+               const auto& intersecting_edge = map().after(edge);
                const size_t intersecting_edge_index = std::lower_bound(edges.begin(), edges.end(), intersecting_edge) - edges.begin();
-               const auto intersecting_edge_outer_points = get_points_continuation(intersecting_edge.twin(), intersecting_edge_index, max_width, my_map.outbounds(edge.p2));
+               const auto intersecting_edge_outer_points = get_points_continuation(intersecting_edge.twin(), intersecting_edge_index, max_width, map().outbounds(edge.p2));
                const double proj_on_line = intersecting_edge_outer_points.second.parameterization_on_line(fat_line.hexagon.points[3], fat_line.hexagon.points[5]);
                if (utility::near_greater_or_equal(proj_on_line, 0.) && utility::near_less_or_equal(proj_on_line, 1.))
                   fat_line.hexagon.points[4] = intersecting_edge_outer_points.second;
@@ -352,10 +447,24 @@ namespace dak
          outline_t::clear_cache();
          my_cached_shadow_width = NAN;
          my_cached_gap_width = NAN;
+         my_is_over_under_cached = false;
+         for (int is_odd_1 = 0; is_odd_1 < 2; ++is_odd_1)
+         {
+            for (int is_odd_2 = 0; is_odd_2 < 2; ++is_odd_2)
+            {
+               my_cached_alternated_fat_lines[is_odd_1][is_odd_2].clear();
+               my_are_alternated_fat_lines_cached[is_odd_1][is_odd_2] = false;
+            }
+         }
       }
+
       bool interlace_t::is_cache_invalid() const
       {
-         return outline_t::is_cache_invalid()
+         // Note: the fat lines are kept per alternation of the weaving,
+         //       not in the cache of the outline style.
+         return !my_is_over_under_cached
+             || my_cached_width != width
+             || my_cached_outline_width != outline_width
              || my_cached_shadow_width != shadow_width
              || my_cached_gap_width != gap_width;
       }

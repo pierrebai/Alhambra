@@ -74,10 +74,9 @@ namespace dak
          struct calculated_mosaic_t
          {
             std::shared_ptr<mosaic_t> mosaic;
-            transform_t trf;
-            dak::geometry::edges_map_t edges_map;
+            std::shared_ptr<const dak::tiling::mosaic_unit_t> unit;
          };
-         typedef std::vector<calculated_mosaic_t> mosaic_edges_map_cache_t;
+         typedef std::vector<calculated_mosaic_t> mosaic_unit_cache_t;
 
          // Add the tiling found in the given folder.
          void add_tilings_from(const std::wstring& folder);
@@ -96,7 +95,7 @@ namespace dak
          std::vector<std::shared_ptr<styled_mosaic_t>> get_avail_mosaics();
          std::vector<std::shared_ptr<layer_t>> get_avail_layers();
          void update_layered_transform();
-         const geometry::edges_map_t& find_calculated_mosaic(mosaic_edges_map_cache_t& calc_mos, const std::shared_ptr<styled_mosaic_t>& styled_mosaic);
+         std::shared_ptr<const dak::tiling::mosaic_unit_t> find_calculated_mosaic(mosaic_unit_cache_t& calc_mos, const std::shared_ptr<styled_mosaic_t>& styled_mosaic);
          void update_canvas_layers(const std::vector<std::shared_ptr<layer_t>>& layers);
 
          // The layers UI call-backs.

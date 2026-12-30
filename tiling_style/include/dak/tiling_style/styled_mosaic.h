@@ -44,7 +44,12 @@ namespace dak
          bool operator==(const layer_t& other) const;
 
          // Update the style when the mosaic is modified.
+         // The region is the area to fill, used only when drawing on something that
+         // does not know the area it shows. Otherwise, drawing fills the area shown.
          void update_style(const rectangle_t& region);
+
+         // Update only the region to fill. Nothing about the mosaic needs to be recalculated.
+         void update_region(const rectangle_t& region);
 
       protected:
          // layer implementation.

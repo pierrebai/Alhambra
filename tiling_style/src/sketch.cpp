@@ -23,7 +23,7 @@ namespace dak
          return L::t(L"Sketched");
       }
 
-      void sketch_t::internal_draw(ui::drawing_t& drw)
+      void sketch_t::draw_unit(ui::drawing_t& drw, const tiling_placement_t&, int)
       {
          drw.set_color(color);
          drw.set_stroke(ui::stroke_t(1.));
@@ -33,7 +33,7 @@ namespace dak
          const double val = drw.get_transform().dist_from_inverted_zero(15.0);
          const point_t jitter(val, val);
          const point_t halfjit(val / 2, val / 2);
-         for (const auto& e : my_map.all())
+         for (const auto& e : unit().unit_map.all())
          {
             if (!e.is_canonical())
                continue;

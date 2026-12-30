@@ -60,11 +60,19 @@ namespace dak
 
       void thick_t::draw_edges(ui::drawing_t& drw, double width) const
       {
-         const geometry::edges_map_t::edges_t& edges = my_map.all();
-         for (const auto &e : edges)
+         // Note: the continuation of an edge can be in an adjacent copy
+         //       of the unit, so we look for it in the neighbourhood.
+         const geometry::edges_map_t& neighbourhood = map();
+         const geometry::edges_map_t::edges_t& edges = neighbourhood.all();
+
+         drw.set_stroke(get_stroke(drw, width));
+         for (const size_t edge_index : unit().get_owned_edges())
          {
-            drw.set_stroke(get_stroke(drw, get_width_at(e.p2, width)));
-            const auto e2 = my_map.continuation(e);
+            if (edge_index == mosaic_unit_t::none)
+               continue;
+
+            const auto& e = edges[edge_index];
+            const auto e2 = neighbourhood.continuation(e);
             if (e2.is_invalid())
             {
                drw.draw_line(e.p1, e.p2);
@@ -78,18 +86,27 @@ namespace dak
          }
       }
 
-      void thick_t::internal_draw(ui::drawing_t& drw)
+      int thick_t::get_pass_count() const
+      {
+         return utility::near_zero(outline_width) ? 1 : 2;
+      }
+
+      void thick_t::draw_unit(ui::drawing_t& drw, const tiling_placement_t&, int pass)
       {
          // Note: we multiply the width by two because all other styles using
          //       the width actully widen the drawing in both perpendicular
          //       directions by that width.
-         if (!utility::near_zero(outline_width))
+         const bool is_outline_pass = (get_pass_count() > 1 && pass == 0);
+         if (is_outline_pass)
          {
             drw.set_color(outline_color);
             draw_edges(drw, outline_width + width * 2.);
          }
-         drw.set_color(color);
-         draw_edges(drw, width * 2);
+         else
+         {
+            drw.set_color(color);
+            draw_edges(drw, width * 2);
+         }
       }
    }
 }

@@ -47,20 +47,41 @@ namespace dak
          // Calculate the tiling center fro the translation edges.
          point_t get_center() const;
 
+         // Calculate how many copies are needed to go once around the center.
+         // Returns zero if the tiling is degenerate.
+         int get_sector_count() const;
+
+         // Calculate the placement of the copy of the tiling with the given indices.
+         // The first index is the sector around the center, the second is the ring.
+         // Rings with negative indices are closer to the center than the base unit.
+         tiling_placement_t placement(int index_1, int index_2) const override;
+
          // Fill the given region with copies of the tiling,
          // calling the callback for each transform that place a copy of the tiling.
-         void fill(const rectangle_t& region, std::function<void(const tiling_t& tiling, const transform_t& placement)> fill_callback) const override;
+         // There are always at least a few rings. More are added to reach the region.
+         void fill(const rectangle_t& region, placement_callback_t fill_callback) const override;
 
          // Count the number of copies of the tiling will be required to fill the given region.
          size_t count_fill_copies(const rectangle_t& region) const override;
 
          // Fill a region around one copy of the tiling,
          // calling the callback for each transform that place a copy of the tiling.
-         void surround(std::function<void(const tiling_t& tiling, const transform_t& placement)> fill_callback) const override;
+         void surround(placement_callback_t fill_callback) const override;
+
+         // Call the callback for the base unit and for each adjacent copy,
+         // including the copies in the ring closer to the center.
+         void neighbourhood(placement_callback_t fill_callback) const override;
 
          // Fill the given region with copies of the tiling,
          // calling the callback for each transform that place a copy of the tiling.
-         void fill_rings(int rings_count, std::function<void(const tiling_t& tiling, const transform_t& placement)> fill_callback) const;
+         void fill_rings(int rings_count, placement_callback_t fill_callback) const;
+
+      private:
+         // Calculate the smallest angle between the two edges.
+         double get_sector_angle() const;
+
+         // Calculate how many rings are needed to fill the given region.
+         int get_ring_count(const rectangle_t& region) const;
       };
    }
 }

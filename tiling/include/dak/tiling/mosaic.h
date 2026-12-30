@@ -4,6 +4,7 @@
 #define DAK_TILING_MOSAIC_H
 
 #include <dak/tiling/figure.h>
+#include <dak/tiling/mosaic_unit.h>
 #include <dak/tiling/tiling.h>
 
 #include <dak/geometry/edges_map.h>
@@ -49,7 +50,19 @@ namespace dak
          // Verify if both mosaics have the same figures.
          bool same_figures(const mosaic_t& other) const;
 
+         // Construct the map of one unit of the tiling and its neighbourhood using the figures.
+         //
+         // This is the efficient way to use a mosaic: do the calculations once
+         // on the unit and repeat the results for each of the placements().
+         mosaic_unit_t construct_unit() const;
+
+         // Return the placements of all copies of the unit needed to fill the given region.
+         std::vector<tiling_placement_t> placements(const rectangle_t& region) const;
+
          // Construct a map in the given polygonal region using the tiling and figures.
+         //
+         // Note: this builds the edges of every copy of the tiling and thus gets
+         //       slow for large regions. Prefer construct_unit() when possible.
          edges_map_t construct(const rectangle_t& region) const;
 
          // Count how many edge an instance of the tiling requires.
@@ -57,6 +70,10 @@ namespace dak
 
          // Verify if the mosaic is invalid.
          bool is_invalid() const { return !tiling || tiling->is_invalid() || tile_figures.empty(); }
+
+      private:
+         // Add the edges of one copy of the tiling, placed with the given transform, to the map.
+         void add_copy(edges_map_t& map, const transform_t& copy_trf) const;
       };
    }
 }

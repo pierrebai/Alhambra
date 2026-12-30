@@ -21,12 +21,11 @@ namespace dak
          return L::t(L"Plain");
       }
 
-      // The internal draw is called with the layer transform already applied.
-      void plain_t::internal_draw(ui::drawing_t& drw)
+      void plain_t::draw_unit(ui::drawing_t& drw, const tiling_placement_t&, int)
       {
          drw.set_color(color);
          drw.set_stroke(stroke_t(1., stroke_t::cap_style_t::round, stroke_t::join_style_t::round));
-         for (const auto& e : my_map.all())
+         for (const auto& e : unit().unit_map.all())
             if (e.is_canonical())
                drw.draw_line(e.p1, e.p2);
       }

@@ -78,7 +78,16 @@ namespace dak
          if (!mosaic)
             return;
 
-         style->set_map(mosaic->construct(region), mosaic->tiling);
+         style->set_unit(std::make_shared<const tiling::mosaic_unit_t>(mosaic->construct_unit()));
+         style->set_region(region);
+      }
+
+      void styled_mosaic_t::update_region(const rectangle_t& region)
+      {
+         if (!style)
+            return;
+
+         style->set_region(region);
       }
 
       void styled_mosaic_t::internal_draw(ui::drawing_t& drw)

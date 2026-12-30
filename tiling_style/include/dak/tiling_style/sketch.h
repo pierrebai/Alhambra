@@ -20,7 +20,6 @@ namespace dak
          // Creation.
          sketch_t() { }
          sketch_t(const ui::color_t& c) : colored_t(c) { }
-         sketch_t(const geometry::edges_map_t& m, const ui::color_t& c) : colored_t(m, c) { }
 
          // Copy a layer.
          std::shared_ptr<layer_t> clone() const override;
@@ -29,8 +28,8 @@ namespace dak
          std::wstring describe() const override;
 
       protected:
-         // The internal draw is called with the layer transform already applied.
-         void internal_draw(ui::drawing_t& drw) override;
+         // Draw one copy of the unit.
+         void draw_unit(ui::drawing_t& drw, const tiling_placement_t& placement, int pass) override;
       };
    }
 }

@@ -14,6 +14,7 @@ namespace dak
       using ui::color_t;
       using ui::stroke_t;
       using tiling::tiling_t;
+      using tiling::tiling_placement_t;
       using tiling::mosaic_t;
 
       static void clear_background(dak::ui::drawing_t& drw)
@@ -59,12 +60,12 @@ namespace dak
             return;
 
          const auto region = drw.get_bounds().apply(drw.get_transform().invert());
-         tiling->fill(region, [&drw](const tiling_t& tiling, const transform_t& placement) {
+         tiling->fill(region, [&drw](const tiling_t& tiling, const tiling_placement_t& placement) {
             for (const auto& poly_trfs : tiling.tiles)
             {
                for (const auto& trf : poly_trfs.second)
                {
-                  const auto placed_poly = poly_trfs.first.apply(trf).apply(placement);
+                  const auto placed_poly = poly_trfs.first.apply(trf).apply(placement.trf);
                   geometry::point_t prev = placed_poly.points.back();
                   for (const auto& pt : placed_poly.points)
                   {
@@ -90,7 +91,7 @@ namespace dak
 
          const tiling::mosaic_t& mo = *mosaic;
          const auto region = drw.get_bounds().apply(drw.get_transform().invert());
-         mosaic->tiling->fill(region, [&mo, &drw](const tiling_t& tiling, const transform_t& placement) {
+         mosaic->tiling->fill(region, [&mo, &drw](const tiling_t& tiling, const tiling_placement_t& placement) {
             for (const auto placed_tile : tiling.tiles)
             {
                const auto iter = mo.tile_figures.find(placed_tile.first);
@@ -103,7 +104,7 @@ namespace dak
                   {
                      if (!edge.is_canonical())
                         continue;
-                     const auto placed = edge.apply(trf).apply(placement);
+                     const auto placed = edge.apply(trf).apply(placement.trf);
                      drw.draw_line(placed.p1, placed.p2);
                   }
                }

@@ -571,33 +571,32 @@ namespace dak
          my_layered->compose(transform_t::scale(ratio / 3.));
       }
 
-      const geometry::edges_map_t& main_window_t::find_calculated_mosaic(mosaic_edges_map_cache_t& calc_mos, const std::shared_ptr<styled_mosaic_t>& styled_mosaic)
+      std::shared_ptr<const dak::tiling::mosaic_unit_t> main_window_t::find_calculated_mosaic(mosaic_unit_cache_t& calc_mos, const std::shared_ptr<styled_mosaic_t>& styled_mosaic)
       {
          const auto& mosaic = styled_mosaic->mosaic;
-         const auto& trf = styled_mosaic->get_transform();
          for (const auto& calculated : calc_mos)
          {
-            if (calculated.trf == trf && *(calculated.mosaic) == *mosaic)
+            if (*(calculated.mosaic) == *mosaic)
             {
-               return calculated.edges_map;
+               return calculated.unit;
             }
          }
-         const auto edges_map = mosaic->construct(window_filling_region(styled_mosaic));
-         calc_mos.emplace_back(mosaic, trf, std::move(edges_map));
-         return calc_mos.back().edges_map;
+         calc_mos.emplace_back(mosaic, std::make_shared<const dak::tiling::mosaic_unit_t>(mosaic->construct_unit()));
+         return calc_mos.back().unit;
       }
 
       void main_window_t::update_canvas_layers(const std::vector<std::shared_ptr<layer_t>>& layers)
       {
-         // Optimize updating the layers by only calculating the map of a mosaic once
-         // if multiple layers have identical mosaics.
-         mosaic_edges_map_cache_t calc_mos;
+         // Optimize updating the layers by only calculating the unit of a mosaic once
+         // if multiple layers have identical mosaics. The unit does not depend on
+         // where the layer is, so it can be shared even if the layers were moved.
+         mosaic_unit_cache_t calc_mos;
          for (auto& layer : layers)
          {
             if (auto mo_layer = std::dynamic_pointer_cast<styled_mosaic_t>(layer))
             {
-               const auto& calc_map = find_calculated_mosaic(calc_mos, mo_layer);
-               mo_layer->style->set_map(calc_map, mo_layer->mosaic->tiling);
+               mo_layer->style->set_unit(find_calculated_mosaic(calc_mos, mo_layer));
+               mo_layer->update_region(window_filling_region(mo_layer));
             }
          }
          my_layered_canvas->update();
@@ -733,7 +732,7 @@ namespace dak
          {
             if (auto style = std::dynamic_pointer_cast<styled_mosaic_t>(layer))
             {
-               style->style->set_map(edges_map_t(), nullptr);
+               style->style->set_unit(nullptr);
             }
          }
       }
@@ -746,17 +745,8 @@ namespace dak
 
       void main_window_t::awaken_styled_mosaic(const std::any& data)
       {
+         // Note: the styles of the layers are filled by the update of the canvas layers below.
          dak::ui::layered_t::layers_t layers = clone_layers(std::any_cast<const dak::ui::layered_t::layers_t&>(data));
-         for (auto& layer : layers)
-         {
-            if (auto style_mosaic = std::dynamic_pointer_cast<styled_mosaic_t>(layer))
-            {
-               const auto& mosaic = style_mosaic->mosaic;
-               const auto& style = style_mosaic->style;
-               style->set_map(mosaic->construct(window_filling_region(style_mosaic)), mosaic->tiling);
-            }
-         }
-
          my_layered->set_layers(layers);
 
          fill_layer_list();

@@ -1170,9 +1170,9 @@ namespace dak
 
          // Note: make a copy because we are going to add new tiles which can reallocate the vector.
          std::vector<std::shared_ptr<placed_tile_t>> copy_tiles = tiles;
-         temp_tiling->surround([self=this, &copy_tiles, &tiles=tiles](const tiling_t&, const transform_t& placement)
+         temp_tiling->surround([self=this, &copy_tiles, &tiles=tiles](const tiling_t&, const tiling_placement_t& placement)
          {
-            if (placement == transform_t::identity())
+            if (placement.trf == transform_t::identity())
                return;
 
             for (const auto& placed : copy_tiles)
@@ -1183,7 +1183,7 @@ namespace dak
                const polygon_t& tile = placed->tile;
                const transform_t& trf = placed->trf;
 
-               tiles.push_back(std::make_shared<placed_tile_t>(placed_tile_t{ tile, placement.compose(trf) }));
+               tiles.push_back(std::make_shared<placed_tile_t>(placed_tile_t{ tile, placement.trf.compose(trf) }));
             }
          });
 

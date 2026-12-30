@@ -2,6 +2,9 @@
 
 #include <dak/geometry/utility.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace dak
 {
    namespace tiling
@@ -38,11 +41,29 @@ namespace dak
          return false;
       }
 
-      void translation_tiling_t::fill(const rectangle_t& region, std::function<void(const tiling_t& tiling, const transform_t&)> fill_callback) const
+      tiling_placement_t translation_tiling_t::placement(int index_1, int index_2) const
       {
-         geometry::fill(region, t1, t2, [self=this, fill_callback](int t1, int t2) {
-            const transform_t placement = transform_t::translate(self->t1.scale(t1) + self->t2.scale(t2));
-            fill_callback(*self, placement);
+         return tiling_placement_t{ transform_t::translate(t1.scale(index_1) + t2.scale(index_2)), index_1, index_2 };
+      }
+
+      void translation_tiling_t::fill(const rectangle_t& region, placement_callback_t fill_callback) const
+      {
+         // The tiles are not necessarily near the origin. A copy translated by T covers the
+         // unit bounds moved by T, so it touches the region when T is in the region grown
+         // by the unit bounds. Without this, copies at the edge of the region would be missed.
+         rectangle_t fill_region = region;
+         const rectangle_t unit_bounds = bounds();
+         if (!region.is_invalid() && !unit_bounds.is_invalid())
+         {
+            fill_region = rectangle_t(
+               region.x - (unit_bounds.x + unit_bounds.width),
+               region.y - (unit_bounds.y + unit_bounds.height),
+               region.width + unit_bounds.width,
+               region.height + unit_bounds.height);
+         }
+
+         geometry::fill(fill_region, t1, t2, [self=this, fill_callback](int index_1, int index_2) {
+            fill_callback(*self, self->placement(index_1, index_2));
          });
       }
 
@@ -51,7 +72,7 @@ namespace dak
          return count_fill_replications(region, t1, t2);
       }
 
-      void translation_tiling_t::surround(std::function<void(const tiling_t& tiling, const transform_t&)> fill_callback) const
+      void translation_tiling_t::surround(placement_callback_t fill_callback) const
       {
          // I'm going to generate all the tiles in the translational units
          // (x,y) where -1 <= x, y <= 1.  This is guaranteed to surround
@@ -60,7 +81,50 @@ namespace dak
          // each other.
          for (int y = -1; y <= 1; ++y)
             for (int x = -1; x <= 1; ++x)
-               fill_callback(*this, transform_t::translate(t1.scale(x) + t2.scale(y)));
+               fill_callback(*this, placement(x, y));
+      }
+
+      void translation_tiling_t::neighbourhood(placement_callback_t fill_callback) const
+      {
+         // The copies that touch the unit are not always the ones at indices -1 to 1:
+         // it depends on the shape of the unit and on how the two translations were chosen.
+         //
+         // A copy can only touch the unit if it is translated by less than the size
+         // of the unit. So we find the range of indices that produce such translations
+         // and then keep the copies that really touch the unit.
+         const rectangle_t unit_bounds = bounds();
+         const transform_t to_indices = transform_t::to_basis(t1, t2);
+         if (unit_bounds.is_invalid() || to_indices.is_invalid())
+            return surround(fill_callback);
+
+         const double w = unit_bounds.width * 1.01;
+         const double h = unit_bounds.height * 1.01;
+
+         double max_index_1 = 1.;
+         double max_index_2 = 1.;
+         for (const point_t& corner : { point_t(w, h), point_t(w, -h) })
+         {
+            const point_t indices = corner.apply(to_indices);
+            max_index_1 = std::max(max_index_1, std::abs(indices.x));
+            max_index_2 = std::max(max_index_2, std::abs(indices.y));
+         }
+
+         // Note: limit the range in case the translations are nearly parallel.
+         const int range_1 = int(std::min(std::ceil(max_index_1), 20.));
+         const int range_2 = int(std::min(std::ceil(max_index_2), 20.));
+
+         std::vector<tiling_placement_t> candidates;
+         for (int index_2 = -range_2; index_2 <= range_2; ++index_2)
+         {
+            for (int index_1 = -range_1; index_1 <= range_1; ++index_1)
+            {
+               const tiling_placement_t candidate = placement(index_1, index_2);
+               if (std::abs(candidate.trf.trans_x) <= w && std::abs(candidate.trf.trans_y) <= h)
+                  candidates.emplace_back(candidate);
+            }
+         }
+
+         keep_adjacent_copies(candidates, fill_callback);
       }
    }
 }

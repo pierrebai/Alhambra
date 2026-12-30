@@ -155,8 +155,8 @@ namespace dak
          // (x,y) where -1 <= x, y <= 1.  This is guaranteed to surround
          // every tile in the (0,0) unit by tiles.  You can then get
          // a sense of what other tiles surround a tile on every edge.
-         tiling->surround([self = this](const tiling_t&, const transform_t& placement) {
-            self->add(placement);
+         tiling->surround([self = this](const tiling_t&, const tiling_placement_t& placement) {
+            self->add(placement.trf);
          });
       }
 

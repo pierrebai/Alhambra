@@ -71,28 +71,53 @@ namespace dak
          return count;
       }
 
+      void mosaic_t::add_copy(edges_map_t& map, const transform_t& copy_trf) const
+      {
+         for (const auto& tile_placements : tiling->tiles)
+         {
+            const auto iter = tile_figures.find(tile_placements.first);
+            if (iter == tile_figures.end())
+               continue;
+
+            const geometry::edges_map_t& figure_map = iter->second->get_map();
+            for (const auto& trf : tile_placements.second)
+            {
+               const transform_t total_trf = copy_trf.compose(trf);
+               map.merge_non_overlapping(figure_map.apply(total_trf));
+            }
+         }
+      }
+
+      mosaic_unit_t mosaic_t::construct_unit() const
+      {
+         if (!tiling)
+            return mosaic_unit_t();
+
+         edges_map_t unit_map;
+         unit_map.reserve(count_tiling_edges());
+         unit_map.begin_merge_non_overlapping();
+         add_copy(unit_map, transform_t::identity());
+         unit_map.end_merge_non_overlapping();
+
+         return mosaic_unit_t(tiling, unit_map);
+      }
+
+      std::vector<tiling_placement_t> mosaic_t::placements(const rectangle_t& region) const
+      {
+         if (!tiling)
+            return {};
+
+         return tiling->placements(region);
+      }
+
       edges_map_t mosaic_t::construct(const rectangle_t& region) const
       {
          edges_map_t final_map;
          final_map.reserve(tiling->count_fill_copies(region) * count_tiling_edges());
          final_map.begin_merge_non_overlapping();
-         tiling->fill(region, [&tile_figures=tile_figures,&final_map=final_map](const tiling_t& tiling, const transform_t& receive_trf)
+         tiling->fill(region, [self=this, &final_map=final_map](const tiling_t&, const tiling_placement_t& placement)
          {
-            for (const auto& tile_placements : tiling.tiles)
-            {
-               const auto iter = tile_figures.find(tile_placements.first);
-               if (iter == tile_figures.end())
-                  continue;
-
-               const geometry::edges_map_t& edges_map_t = iter->second->get_map();
-               for (const auto& trf : tile_placements.second)
-               {
-                  const transform_t total_trf = receive_trf.compose(trf);
-                  const geometry::edges_map_t placed = edges_map_t.apply(total_trf);
-                  final_map.merge_non_overlapping(placed);
-                  //final_map.merge(placed);
-               }
-            }
+            self->add_copy(final_map, placement.trf);
          });
          final_map.end_merge_non_overlapping();
          return final_map;

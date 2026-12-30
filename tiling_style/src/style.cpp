@@ -1,82 +1,81 @@
 #include <dak/tiling_style/style.h>
 
-#include <dak/tiling/inflation_tiling.h>
-
-#include <dak/geometry/utility.h>
+#include <dak/ui/drawing.h>
 
 namespace dak
 {
    namespace tiling_style
    {
-      using geometry::transform_t;
-      using geometry::polygon_t;
-
-      void style_t::add_inflation_for_point(const point_t& pt, double inflation)
+      void style_t::set_unit(const std::shared_ptr<const mosaic_unit_t>& unit)
       {
-         const double distance = my_tiling_center.distance_2(pt);
-         my_inflation_by_distances[distance] = inflation;
+         my_unit = unit;
+         my_are_placements_valid = false;
       }
 
-      void style_t::set_map(const geometry::edges_map_t& m, const std::shared_ptr<const tiling_t>& t)
+      void style_t::set_region(const rectangle_t& region)
       {
-         my_map = m;
-         my_tiling = std::dynamic_pointer_cast<const inflation_tiling_t>(t);
-
-         my_inflation_by_distances.clear();
-         my_tiling_center = point_t();
-
-         if (!my_tiling)
-            return;
-
-         if (my_tiling->tiles.size() < 1)
-            return;
-
-         if (my_tiling->tiles.begin()->second.size() < 1)
-            return;
-
-         const polygon_t& first_tile = my_tiling->tiles.begin()->first;
-         const transform_t& first_place = *my_tiling->tiles.begin()->second.begin();
-         const double perimeter = first_tile.perimeter();
-         if (utility::near_zero(perimeter))
-            return;
-
-         my_tiling_center = my_tiling->get_center();
-         if (my_tiling_center.is_invalid())
-            return;
-
-         add_inflation_for_point(first_tile.center(), 1.);
-
-         my_tiling->fill_rings(8, [self=this, &center= my_tiling_center, &first_tile, &first_place, perimeter](const tiling_t& tiling, const transform_t& receive_trf)
-         {
-            const transform_t total_trf = receive_trf.compose(first_place);
-            const auto inflated_tile = first_tile.apply(total_trf);
-            const double inflated_peri = inflated_tile.perimeter();
-            self->add_inflation_for_point(inflated_tile.center(), inflated_peri / perimeter);
-         });
+         my_region = region;
+         my_are_placements_valid = false;
       }
 
-      double style_t::get_width_at(const point_t& pt, double width) const
+      const mosaic_unit_t& style_t::unit() const
       {
-         if (my_inflation_by_distances.size() < 2)
-            return width;
+         static const mosaic_unit_t empty_unit;
+         return my_unit ? *my_unit : empty_unit;
+      }
 
-         const double distance = my_tiling_center.distance_2(pt);
-         const auto pos = my_inflation_by_distances.lower_bound(distance);
-         if (pos == my_inflation_by_distances.begin())
-            return width;
-
-         if (pos == my_inflation_by_distances.end())
+      const std::vector<tiling_placement_t>& style_t::find_placements(ui::drawing_t& drw)
+      {
+         // The area shown by the drawing, in the coordinates of the layer.
+         // The drawing transform already contains the transform of the layer.
+         rectangle_t region = my_region;
+         const geometry::transform_t to_layer = drw.get_transform().invert();
+         if (!to_layer.is_invalid())
          {
-            const auto pred = std::prev(pos);
-            const double inflation = pred->second;
-            return width * inflation;
+            const rectangle_t shown = drw.get_bounds().apply(to_layer);
+            if (!shown.is_invalid() && shown.width > 0. && shown.height > 0.)
+               region = shown;
+         }
+
+         const bool is_same_region = (region.x == my_placements_region.x && region.y == my_placements_region.y
+                                   && region.width == my_placements_region.width && region.height == my_placements_region.height);
+         if (my_are_placements_valid && is_same_region)
+            return my_placements;
+
+         my_placements.clear();
+         if (const auto& tiling = unit().tiling)
+         {
+            if (!region.is_invalid())
+               my_placements = tiling->placements(region);
          }
          else
          {
-            const auto pred = std::prev(pos);
-            const double ratio = (distance - pred->first) / (pos->first - pred->first);
-            const double inflation = pred->second + (pos->second - pred->second) * ratio;
-            return width * inflation;
+            // Without a tiling, the unit is the whole mosaic.
+            my_placements.emplace_back();
+         }
+
+         my_placements_region = region;
+         my_are_placements_valid = true;
+         return my_placements;
+      }
+
+      void style_t::internal_draw(ui::drawing_t& drw)
+      {
+         if (unit().is_empty())
+            return;
+
+         const std::vector<tiling_placement_t>& placements = find_placements(drw);
+
+         const int pass_count = get_pass_count();
+         for (int pass = 0; pass < pass_count; ++pass)
+         {
+            for (const tiling_placement_t& placement : placements)
+            {
+               drw.push_transform();
+               drw.compose(placement.trf);
+               draw_unit(drw, placement, pass);
+               drw.pop_transform();
+            }
          }
       }
 
@@ -86,7 +85,8 @@ namespace dak
 
          if (const style_t* other_style = dynamic_cast<const style_t*>(&other))
          {
-            my_map = other_style->my_map;
+            set_unit(other_style->my_unit);
+            set_region(other_style->my_region);
          }
       }
    }

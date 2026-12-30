@@ -30,13 +30,24 @@ namespace dak
          return L::t(L"Outlined");
       }
 
-      void outline_t::set_map(const geometry::edges_map_t& m, const std::shared_ptr<const tiling_t>& t)
+      void outline_t::set_unit(const std::shared_ptr<const mosaic_unit_t>& unit)
       {
          clear_cache();
-         thick_t::set_map(m, t);
+         thick_t::set_unit(unit);
       }
 
-      void outline_t::internal_draw(ui::drawing_t& drw)
+      int outline_t::get_pass_count() const
+      {
+         // Note: we override the thick style which draws the outline and color in different passes.
+         return 1;
+      }
+
+      void outline_t::draw_unit(ui::drawing_t& drw, const tiling_placement_t& placement, int pass)
+      {
+         internal_draw_fat_lines(drw, get_fat_lines(placement), placement, pass);
+      }
+
+      const outline_t::fat_lines_t& outline_t::get_fat_lines(const tiling_placement_t&)
       {
          if (is_cache_invalid())
          {
@@ -44,7 +55,7 @@ namespace dak
             my_cached_outline_width  = outline_width;
             my_cached_fat_lines = generate_fat_lines(false);
          }
-         internal_draw_fat_lines(drw, my_cached_fat_lines);
+         return my_cached_fat_lines;
       }
 
       void outline_t::clear_cache()
@@ -61,7 +72,7 @@ namespace dak
             || my_cached_outline_width != outline_width;
       }
 
-      void outline_t::internal_draw_fat_lines(ui::drawing_t& drw, const fat_lines_t& fat_lines)
+      void outline_t::internal_draw_fat_lines(ui::drawing_t& drw, const fat_lines_t& fat_lines, const tiling_placement_t&, int)
       {
          //#define DAK_TILING_STYLE_OUTLINE_RANDOM_COLOR
 
@@ -103,16 +114,30 @@ namespace dak
       outline_t::fat_lines_t outline_t::generate_fat_lines(bool all_edges)
       {
          fat_lines_t fat_lines;
-         fat_lines.reserve(my_map.all().size() / (all_edges ? 1 : 2));
 
-         const edge_t* const first_edge = &*(my_map.all().begin());
+         const geometry::edges_map_t::edges_t& edges = map().all();
 
-         for (const auto& edge : my_map.all())
+         if (all_edges)
          {
-            if (!all_edges && !edge.is_canonical())
-               continue;
-            const size_t edge_index = &edge - first_edge;
-            fat_lines.emplace_back(generate_fat_line(edge, edge_index, width));
+            fat_lines.reserve(edges.size());
+            for (size_t edge_index = 0; edge_index < edges.size(); ++edge_index)
+               fat_lines.emplace_back(generate_fat_line(edges[edge_index], edge_index, width));
+         }
+         else
+         {
+            const std::vector<size_t>& owned_edges = unit().get_owned_edges();
+            fat_lines.reserve(owned_edges.size() / 2);
+            for (const size_t edge_index : owned_edges)
+            {
+               if (edge_index == mosaic_unit_t::none)
+                  continue;
+
+               const edge_t& edge = edges[edge_index];
+               if (!edge.is_canonical())
+                  continue;
+
+               fat_lines.emplace_back(generate_fat_line(edge, edge_index, width));
+            }
          }
 
          return fat_lines;
@@ -136,7 +161,7 @@ namespace dak
       // complete outline of the hexagon to draw for this edge.
       std::pair<point_t, point_t> outline_t::get_points(const edge_t& an_edge, size_t index, double width, bool& is_line_end)
       {
-         const geometry::edges_map_t::range_t connections = my_map.outbounds(an_edge.p2);
+         const geometry::edges_map_t::range_t connections = map().outbounds(an_edge.p2);
          const size_t connection_count = connections.size();
 
          if (connection_count == 1)
@@ -177,8 +202,8 @@ namespace dak
       {
          const point_t dir = (an_edge.p2 - an_edge.p1).normalize();
          const point_t perp = dir.perp();
-         const point_t below = an_edge.p2 - perp.scale(get_width_at(an_edge.p2, width));
-         const point_t above = an_edge.p2 + perp.scale(get_width_at(an_edge.p2, width));
+         const point_t below = an_edge.p2 - perp.scale(width);
+         const point_t above = an_edge.p2 + perp.scale(width);
          return std::pair<point_t, point_t>(below, above);
       }
 
@@ -226,11 +251,11 @@ namespace dak
 
          point_t below = get_join(an_edge.p2, an_edge.p1, before_after.second.p2, limited_width, limited_other_edges_width);
          if (below.is_invalid())
-            below = an_edge.p2 - perp.scale(get_width_at(an_edge.p2, width));
+            below = an_edge.p2 - perp.scale(width);
 
          point_t above = get_join(an_edge.p2, before_after.first.p2, an_edge.p1, limited_other_edges_width, limited_width);
          if (above.is_invalid())
-            above = an_edge.p2 + perp.scale(get_width_at(an_edge.p2, width));
+            above = an_edge.p2 + perp.scale(width);
 
          return std::pair<point_t, point_t>(below, above);
       }
@@ -256,9 +281,6 @@ namespace dak
          }
          else
          {
-            width_a = get_width_at(joint, width_a);
-            width_b = get_width_at(joint, width_b);
-
             const double la = width_b / sth;
             const double lb = width_a / sth;
             const double isx = joint.x - (da.x * la + db.x * lb);

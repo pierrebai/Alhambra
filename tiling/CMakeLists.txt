@@ -9,6 +9,7 @@ add_library(tiling
    include/dak/tiling/irregular_figure.h     src/irregular_figure.cpp
    include/dak/tiling/known_tilings.h        src/known_tilings.cpp
    include/dak/tiling/mosaic.h               src/mosaic.cpp
+   include/dak/tiling/mosaic_unit.h          src/mosaic_unit.cpp
    include/dak/tiling/radial_figure.h        src/radial_figure.cpp
    include/dak/tiling/rosette.h              src/rosette.cpp
    include/dak/tiling/inflation_tiling.h     src/inflation_tiling.cpp

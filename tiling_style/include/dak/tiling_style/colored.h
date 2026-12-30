@@ -25,8 +25,6 @@ namespace dak
          // Creation.
          colored_t() {}
          colored_t(const ui::color_t& c) : color(c) {}
-         colored_t(const geometry::edges_map_t& m) : style_t(m) { }
-         colored_t(const geometry::edges_map_t& m, const ui::color_t& c) : style_t(m), color(c) { }
 
          // Copy a layer.
          void make_similar(const layer_t& other) override;

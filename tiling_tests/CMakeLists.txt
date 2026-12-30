@@ -1,5 +1,6 @@
 
 add_library(tiling_tests SHARED
+   src/mosaic_unit_tests.cpp
    src/tiling_io_tests.cpp
    src/tiling_tests.cpp
 )

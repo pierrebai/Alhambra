@@ -38,16 +38,23 @@ namespace dak
          // Verify if the tiling is invalid.
          bool is_invalid() const override;
 
+         // Calculate the placement of the copy of the tiling with the given indices.
+         // The indices are the multiples of the two translations.
+         tiling_placement_t placement(int index_1, int index_2) const override;
+
          // Fill the given region with copies of the tiling,
          // calling the callback for each transform that place a copy of the tiling.
-         void fill(const rectangle_t& region, std::function<void(const tiling_t& tiling, const transform_t& placement)> fill_callback) const override;
+         void fill(const rectangle_t& region, placement_callback_t fill_callback) const override;
 
          // Count the number of copies of the tiling will be required to fill the given region.
          size_t count_fill_copies(const rectangle_t& region) const override;
 
          // Fill a region around one copy of the tiling,
          // calling the callback for each transform that place a copy of the tiling.
-         void surround(std::function<void(const tiling_t& tiling, const transform_t& placement)> fill_callback) const override;
+         void surround(placement_callback_t fill_callback) const override;
+
+         // Call the callback for the base unit and for each adjacent copy.
+         void neighbourhood(placement_callback_t fill_callback) const override;
       };
    }
 }
